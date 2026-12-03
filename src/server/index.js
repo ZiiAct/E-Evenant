@@ -1,0 +1,91 @@
+import 'dotenv/config'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import express from 'express'
+import pool, { checkDbConnection } from './db.js'
+
+const __filename = fileURLToPath(import.meta.url)
+const __dirname = path.dirname(__filename)
+const distDir = path.resolve(__dirname, '../../dist')
+
+const app = express()
+const port = Number(process.env.PORT || 3000)
+
+app.set('trust proxy', 1)
+app.use(express.json())
+
+// Structured stdout request logging for `docker logs`
+app.use((req, res, next) => {
+  const start = Date.now()
+  res.on('finish', () => {
+    const durationMs = Date.now() - start
+    console.log(
+      `[${new Date().toISOString()}] ${req.method} ${req.originalUrl} ${res.statusCode} ${durationMs}ms`
+    )
+  })
+  next()
+})
+
+app.get('/api/health', async (_req, res) => {
+  try {
+    await checkDbConnection()
+    res.status(200).json({
+      status: 'ok',
+      service: 'e-evenant',
+      database: 'connected',
+      timestamp: new Date().toISOString(),
+    })
+  } catch (error) {
+    console.error('[healthcheck] database error:', error.message)
+    res.status(503).json({
+      status: 'degraded',
+      service: 'e-evenant',
+      database: 'disconnected',
+      timestamp: new Date().toISOString(),
+    })
+  }
+})
+
+app.get('/api/events', async (_req, res) => {
+  try {
+    const [rows] = await pool.query(
+      'SELECT id, title, category, event_date, location, created_at FROM events ORDER BY event_date ASC'
+    )
+    res.json({ data: rows })
+  } catch (error) {
+    console.error('[GET /api/events] error:', error.message)
+    res.status(500).json({ error: 'Gagal mengambil data event dari database.' })
+  }
+})
+
+// Serve built React frontend in production / Docker container
+if (fs.existsSync(distDir)) {
+  app.use(express.static(distDir))
+
+  app.use((req, res, next) => {
+    if (req.method !== 'GET' || req.path.startsWith('/api')) {
+      return next()
+    }
+    res.sendFile(path.join(distDir, 'index.html'))
+  })
+}
+
+app.use('/api', (_req, res) => {
+  res.status(404).json({ error: 'Endpoint API tidak ditemukan.' })
+})
+
+const server = app.listen(port, '0.0.0.0', () => {
+  console.log(`[e-evenant] Server berjalan di port ${port} (NODE_ENV=${process.env.NODE_ENV || 'development'})`)
+})
+
+function shutdown(signal) {
+  console.log(`[e-evenant] Menerima ${signal}, menutup server dengan aman...`)
+  server.close(async () => {
+    await pool.end()
+    process.exit(0)
+  })
+}
+
+process.on('SIGTERM', () => shutdown('SIGTERM'))
+process.on('SIGINT', () => shutdown('SIGINT'))

@@ -12,6 +12,12 @@ dist
 dist-ssr
 *.local
 
+# Environment & Docker secrets (jangan pernah commit credential asli)
+.env
+.env.*
+!.env.example
+secrets/*.txt
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
