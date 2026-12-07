@@ -50,7 +50,31 @@ app.get('/api/health', async (_req, res) => {
 app.get('/api/events', async (_req, res) => {
   try {
     const [rows] = await pool.query(
-      'SELECT id, title, category, event_date, location, created_at FROM events ORDER BY event_date ASC'
+      `SELECT
+         event_id AS id,
+         title,
+         slug,
+         category_id,
+         category_name AS category,
+         organizer_id,
+         organizer_name,
+         start_at,
+         end_at,
+         location,
+         venue_short,
+         quota,
+         unit_label,
+         ticket_price,
+         status,
+         gate_ready,
+         confirmed_count,
+         cancelled_count,
+         checked_in_count,
+         remaining_quota,
+         occupancy_rate_pct,
+         attendance_rate_pct
+       FROM v_event_report_summary
+       ORDER BY start_at ASC`
     )
     res.json({ data: rows })
   } catch (error) {

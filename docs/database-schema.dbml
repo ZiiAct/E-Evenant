@@ -1,0 +1,271 @@
+Project e_evenant {
+  database_type: 'MySQL'
+  Note: '''
+    Skema Database Relasional E-Evenant
+    Proyek Kelompok D1 — Manajemen Event dan Seminar (UAS PAW)
+
+    Fitur & Aturan Bisnis Utama:
+    1. Multi-role (organizer & participant) dengan password hashing dan manajemen sesi.
+    2. CRUD kategori & event (kategori terpakai tidak dapat dihapus).
+    3. Pengaturan kuota: pendaftaran aktif tidak boleh melebihi kuota event.
+    4. Tiket digital dengan kode tiket unik (UNIQUE ticket_code).
+    5. Pencegahan check-in ganda di level database (UNIQUE registration_id pada checkins).
+    6. Audit log scan gerbang dan laporan kegiatan berbasis agregasi real-time.
+  '''
+}
+
+// ==========================================
+// ENUMS
+// ==========================================
+
+Enum user_role {
+  organizer [note: 'Penyelenggara acara: kelola event, kategori, peserta, check-in, laporan']
+  participant [note: 'Peserta acara: lihat event, daftar, akses tiket digital & riwayat']
+}
+
+Enum event_status {
+  draft [note: 'Belum dipublikasikan ke peserta']
+  published [note: 'Terbuka untuk pendaftaran peserta']
+  closed [note: 'Pendaftaran ditutup / acara telah selesai']
+  cancelled [note: 'Acara dibatalkan oleh penyelenggara']
+}
+
+Enum registration_status {
+  pending [note: 'Menunggu konfirmasi pendaftaran']
+  confirmed [note: 'Pendaftaran sah dan menempati slot kuota']
+  cancelled [note: 'Pendaftaran dibatalkan, slot kuota dilepas kembali']
+}
+
+Enum payment_status {
+  free [note: 'Event gratis']
+  simulated_paid [note: 'Pembayaran simulasi berhasil (sesuai aturan UAS)']
+  refunded [note: 'Simulasi pengembalian dana saat pembatalan']
+}
+
+Enum checkin_method {
+  qr_scan [note: 'Verifikasi melalui pemindaian QR / input kode tiket']
+  manual [note: 'Verifikasi manual oleh petugas di daftar peserta']
+}
+
+Enum scan_outcome {
+  BERHASIL [note: 'Check-in valid berhasil dicatat']
+  SUDAH_DIPAKAI [note: 'Ditolak karena tiket sudah pernah check-in (anti duplikat)']
+  DIBATALKAN [note: 'Ditolak karena status pendaftaran dibatalkan']
+  SALAH_EVENT [note: 'Ditolak karena kode tiket milik event lain']
+  TIDAK_VALID [note: 'Ditolak karena kode tiket tidak ditemukan']
+}
+
+// ==========================================
+// 1. AUTH, USERS & PREFERENCES
+// ==========================================
+
+Table users [headercolor: #0F3B52] {
+  id bigint [pk, increment, note: 'UNSIGNED AUTO_INCREMENT']
+  username varchar(60) [not null, unique]
+  full_name varchar(120) [not null]
+  email varchar(150) [not null, unique]
+  password_hash varchar(255) [not null, note: 'Hash bcrypt/argon2, dilarang plain text']
+  role user_role [not null, default: 'participant']
+  job_title varchar(80) [null, note: 'Jabatan organizer, misal: Event Lead']
+  phone_number varchar(25) [null, note: 'Data dummy/simulasi, bukan data pribadi nyata']
+  profile_picture_url varchar(255) [null, note: 'Path file upload gambar tervalidasi']
+  is_active boolean [not null, default: true]
+  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
+  updated_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    role [name: 'idx_users_role']
+  }
+
+  Note: 'Akun pengguna sistem E-Evenant (Penyelenggara dan Peserta).'
+}
+
+Table user_sessions [headercolor: #1D5B79] {
+  id bigint [pk, increment]
+  user_id bigint [not null]
+  token_hash char(64) [not null, unique, note: 'SHA-256 hash dari session/refresh token']
+  ip_address varchar(45) [null, note: 'Mendukung IPv4 dan IPv6']
+  user_agent varchar(255) [null]
+  expires_at datetime [not null]
+  revoked_at datetime [null, note: 'Diisi saat logout atau ganti password']
+  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    user_id [name: 'idx_user_sessions_user_id']
+    expires_at [name: 'idx_user_sessions_expires_at']
+  }
+
+  Note: 'Manajemen sesi login/logout dan pencabutan token untuk keamanan autentikasi.'
+}
+
+Table user_preferences [headercolor: #1D5B79] {
+  user_id bigint [pk, note: 'Relasi 1:1 dengan tabel users']
+  strict_duplicate_check boolean [not null, default: true, note: 'Penolakan ketat check-in ganda']
+  sound_confirmation boolean [not null, default: true, note: 'Suara konfirmasi saat scan gerbang']
+  auto_print_badge boolean [not null, default: false, note: 'Cetak otomatis badge setelah check-in']
+  quota_warning_alert boolean [not null, default: true, note: 'Notifikasi saat kuota hampir penuh']
+  daily_summary_email boolean [not null, default: true, note: 'Ringkasan harian aktivitas event']
+  updated_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
+
+  Note: 'Preferensi operasional penyelenggara pada halaman Pengaturan.'
+}
+
+// ==========================================
+// 2. EVENT & CATEGORY MANAGEMENT
+// ==========================================
+
+Table categories [headercolor: #0D9488] {
+  id bigint [pk, increment]
+  name varchar(80) [not null, unique]
+  slug varchar(100) [not null, unique]
+  description text [null]
+  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
+  updated_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
+
+  Note: 'Master kategori acara (Seminar, Workshop, Webinar, Kompetisi, dll.).'
+}
+
+Table events [headercolor: #0D9488] {
+  id bigint [pk, increment]
+  category_id bigint [not null]
+  organizer_id bigint [not null, note: 'Penyelenggara pembuat event']
+  title varchar(180) [not null]
+  slug varchar(200) [not null, unique]
+  description text [null]
+  poster_url varchar(255) [null, note: 'Path file poster event yang sudah divalidasi']
+  start_at datetime [not null]
+  end_at datetime [not null]
+  location varchar(255) [not null]
+  venue_short varchar(100) [null, note: 'Nama ringkas lokasi untuk tampilan kartu']
+  quota int [not null, check: `quota > 0`, note: 'Batas maksimum kuota peserta/tim']
+  unit_label varchar(30) [not null, default: 'Peserta', note: 'Satuan kuota: Peserta atau Tim']
+  ticket_price decimal(12,2) [not null, default: 0.00, check: `ticket_price >= 0`, note: '0 = gratis, atau nominal simulasi']
+  status event_status [not null, default: 'published']
+  gate_ready boolean [not null, default: false, note: 'Penanda gerbang check-in siap dibuka']
+  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
+  updated_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    category_id [name: 'idx_events_category_id']
+    organizer_id [name: 'idx_events_organizer_id']
+    status [name: 'idx_events_status']
+    start_at [name: 'idx_events_start_at']
+    (status, start_at) [name: 'idx_events_status_start']
+  }
+
+  checks {
+    `end_at > start_at` [name: 'chk_events_date_range']
+  }
+
+  Note: 'Data utama event/seminar beserta jadwal, lokasi, status, dan pengaturan kuota.'
+}
+
+// ==========================================
+// 3. TICKETING, CHECK-IN & AUDIT LOGS
+// ==========================================
+
+Table registrations [headercolor: #D97706] {
+  id bigint [pk, increment]
+  event_id bigint [not null]
+  user_id bigint [not null]
+  ticket_code varchar(32) [not null, unique, note: 'Kode tiket digital unik, misal: EVN-2026-A7K9Q2']
+  tier varchar(80) [not null, default: 'Reguler Attendee']
+  tier_badge varchar(40) [not null, default: 'REGULER']
+  status registration_status [not null, default: 'confirmed']
+  payment_status payment_status [not null, default: 'free']
+  active_slot tinyint [null, note: 'MySQL Generated Column: 1 jika status pending/confirmed, NULL jika cancelled']
+  registered_at datetime [not null, default: `CURRENT_TIMESTAMP`]
+  cancelled_at datetime [null]
+  updated_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    event_id [name: 'idx_registrations_event_id']
+    user_id [name: 'idx_registrations_user_id']
+    (event_id, status) [name: 'idx_registrations_event_status']
+    (event_id, user_id, active_slot) [unique, name: 'uq_active_user_event', note: 'Mencegah 1 peserta mendaftar aktif ganda di event yang sama']
+  }
+
+  Note: 'Pendaftaran peserta ke event beserta tiket digital unik dan status pendaftaran.'
+}
+
+Table checkins [headercolor: #16A34A] {
+  id bigint [pk, increment]
+  registration_id bigint [not null, unique, note: 'UNIQUE menjamin 1 tiket hanya bisa check-in 1 kali (anti check-in ganda)']
+  officer_id bigint [null, note: 'Organizer/petugas yang memverifikasi kehadiran']
+  method checkin_method [not null, default: 'qr_scan']
+  checked_in_at datetime [not null, default: `CURRENT_TIMESTAMP`]
+  notes varchar(255) [null]
+
+  indexes {
+    officer_id [name: 'idx_checkins_officer_id']
+    checked_in_at [name: 'idx_checkins_checked_in_at']
+  }
+
+  Note: 'Pencatatan kehadiran sah (relasi 1:0..1 dari registrations).'
+}
+
+Table scan_logs [headercolor: #7C3AED] {
+  id bigint [pk, increment]
+  event_id bigint [not null]
+  registration_id bigint [null, note: 'NULL jika kode tiket tidak ditemukan']
+  officer_id bigint [null]
+  scanned_code varchar(64) [not null, note: 'Kode tiket mentah hasil scan/input']
+  outcome scan_outcome [not null]
+  message varchar(255) [not null]
+  scanned_at datetime [not null, default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    (event_id, scanned_at) [name: 'idx_scan_logs_event_time']
+    scanned_code [name: 'idx_scan_logs_code']
+    outcome [name: 'idx_scan_logs_outcome']
+  }
+
+  Note: 'Log audit setiap percobaan scan gerbang (berhasil, duplikat, dibatalkan, salah event, tidak valid).'
+}
+
+// ==========================================
+// RELATIONSHIPS (FOREIGN KEYS)
+// ==========================================
+
+Ref fk_sessions_user: user_sessions.user_id > users.id [delete: cascade, update: cascade]
+Ref fk_preferences_user: user_preferences.user_id - users.id [delete: cascade, update: cascade]
+
+Ref fk_events_category: events.category_id > categories.id [delete: restrict, update: cascade]
+Ref fk_events_organizer: events.organizer_id > users.id [delete: restrict, update: cascade]
+
+Ref fk_registrations_event: registrations.event_id > events.id [delete: cascade, update: cascade]
+Ref fk_registrations_user: registrations.user_id > users.id [delete: restrict, update: cascade]
+
+Ref fk_checkins_registration: checkins.registration_id - registrations.id [delete: cascade, update: cascade]
+Ref fk_checkins_officer: checkins.officer_id > users.id [delete: set null, update: cascade]
+
+Ref fk_scan_logs_event: scan_logs.event_id > events.id [delete: cascade, update: cascade]
+Ref fk_scan_logs_registration: scan_logs.registration_id > registrations.id [delete: set null, update: cascade]
+Ref fk_scan_logs_officer: scan_logs.officer_id > users.id [delete: set null, update: cascade]
+
+// ==========================================
+// TABLE GROUPS (VISUAL GROUPING DI DBDIAGRAM)
+// ==========================================
+
+TableGroup auth_and_users [color: #0F3B52] {
+  users
+  user_sessions
+  user_preferences
+
+  Note: 'Autentikasi, profil pengguna, hak akses, dan preferensi.'
+}
+
+TableGroup event_management [color: #0D9488] {
+  categories
+  events
+
+  Note: 'Pengelolaan master kategori dan event/seminar beserta kuota.'
+}
+
+TableGroup ticketing_and_checkin [color: #D97706] {
+  registrations
+  checkins
+  scan_logs
+
+  Note: 'Pendaftaran peserta, tiket digital unik, validasi check-in, dan audit log scan.'
+}
