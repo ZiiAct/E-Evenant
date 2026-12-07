@@ -56,7 +56,7 @@ Langkah ini membuktikan data MySQL tidak hilang saat container dihentikan/dibuat
 
 1. Masukkan data uji ke tabel `events`:
    ```bash
-   docker exec -i evenant-db sh -c 'mysql -u"$MYSQL_USER" -p"$(cat /run/secrets/db_password)" "$MYSQL_DATABASE" -e "INSERT INTO events (title, category, event_date, location) VALUES (\"Uji Persistensi\", \"Workshop\", \"2026-12-20 10:00:00\", \"Lab Komputer\");"'
+   docker exec -i evenant-db sh -c 'mysql -u"$MYSQL_USER" -p"$(cat /run/secrets/db_password)" "$MYSQL_DATABASE" -e "INSERT INTO events (category_id, organizer_id, title, slug, start_at, end_at, location, quota, status) VALUES (2, 1, \"Uji Persistensi\", \"uji-persistensi\", \"2026-12-20 10:00:00\", \"2026-12-20 15:00:00\", \"Lab Komputer\", 50, \"published\");"'
    ```
 2. Hentikan dan jalankan ulang container:
    ```bash
