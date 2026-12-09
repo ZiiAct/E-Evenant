@@ -215,29 +215,6 @@
   gap: 8px;
 }
 
-.u .demo-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.u .demo-item {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  text-align: left;
-  padding: 10px 12px;
-  border: 1px solid #e4e8eb;
-  border-radius: 12px;
-  background: #f6f7f8;
-  color: #103a52;
-  cursor: pointer;
-}
-
-.u .demo-item:hover {
-  border-color: #3b6f8c;
-}
-
 .u .status-ok {
   color: #1d7a52;
   font-weight: 700;

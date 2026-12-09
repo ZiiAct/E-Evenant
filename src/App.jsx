@@ -14,6 +14,7 @@ import WishlistPage from './pages/user/WishlistPage'
 import EventDetailPage from './pages/user/EventDetailPage'
 import TicketsPage from './pages/user/TicketsPage'
 import ProfilePage from './pages/user/ProfilePage'
+import LoginPage from './pages/user/LoginPage'
 
 export default function App() {
   return (
@@ -25,6 +26,7 @@ export default function App() {
             <Route path="/event/:id" element={<EventDetailPage />} />
             <Route path="/wishlist" element={<WishlistPage />} />
             <Route path="/tiket" element={<TicketsPage />} />
+            <Route path="/login" element={<LoginPage />} />
             <Route path="/profil" element={<ProfilePage />} />
           </Route>
           <Route path="/organizer" element={<OrganizerLayout />}>

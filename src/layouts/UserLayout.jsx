@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import Toast from '../components/Toast'
 import { useOrganizer } from '../context/OrganizerContext'
-import { findDemoParticipant } from '../pages/user/demoAccounts'
+import { findParticipantAccount } from '../pages/user/LoginPage'
 import '../pages/user/User.css'
 
 const read = (key, fallback) => {
@@ -34,10 +34,10 @@ export default function UserLayout() {
       setWishlist
     )
 
-  const demoUser = findDemoParticipant(email)
+  const account = findParticipantAccount(email)
   const matchedUser = users.find((u) => u.email.toLowerCase() === email)
   const displayName =
-    demoUser?.fullName ||
+    account?.fullName ||
     matchedUser?.fullName ||
     (email ? email.split('@')[0] : '')
 
@@ -50,13 +50,13 @@ export default function UserLayout() {
         </NavLink>
         <NavLink to="/wishlist">Wishlist</NavLink>
         <NavLink to="/tiket">Tiket Saya</NavLink>
-        <NavLink to="/profil" className="me">
+        <NavLink to={email ? '/profil' : '/login'} className="me">
           <i>{displayName ? displayName[0].toUpperCase() : '?'}</i>
           <span>{displayName ? displayName.split(' ')[0] : 'Masuk'}</span>
         </NavLink>
       </nav>
       <main>
-        <Outlet context={{ email, login, wishlist, toggleWish, demoUser }} />
+        <Outlet context={{ email, login, wishlist, toggleWish, account }} />
       </main>
       <Toast />
     </div>

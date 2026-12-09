@@ -4,14 +4,14 @@ import { useOrganizer } from '../../context/OrganizerContext'
 import { formatDateLong, formatTimeWib } from '../../utils/helpers'
 
 export default function TicketsPage() {
-  const { email, demoUser } = useOutletContext()
+  const { email, account } = useOutletContext()
   const { users, events, registrations, checkins, cancelRegistration } = useOrganizer()
   const user = users.find((u) => u.email.toLowerCase() === email)
-  const demoCodes = new Set(demoUser?.ticketCodes || [])
+  const accountCodes = new Set(account?.ticketCodes || [])
   const mine = registrations.filter(
     (r) =>
       (user && r.userId === user.userId) ||
-      demoCodes.has(r.ticketCode)
+      accountCodes.has(r.ticketCode)
   )
 
   return (
@@ -20,7 +20,7 @@ export default function TicketsPage() {
       {!mine.length && (
         <p>
           Belum ada tiket.{' '}
-          <Link to="/profil" className="underline">
+          <Link to="/login" className="underline">
             Masuk
           </Link>{' '}
           atau daftar event dulu.
