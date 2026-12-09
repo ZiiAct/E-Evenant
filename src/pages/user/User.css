@@ -1,0 +1,299 @@
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap');
+
+.u {
+  display: flex;
+  min-height: 100vh;
+  background: #f6f7f8;
+  color: #103a52;
+  font: 14px/1.5 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
+.u h1,
+.u h2,
+.u nav b,
+.u .day b {
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  line-height: 1.15;
+}
+
+.u h1 {
+  font-size: 23px;
+  font-weight: 800;
+  margin: 0 0 16px;
+}
+
+.u h2 {
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.u nav {
+  width: 210px;
+  flex: none;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  background: #103a52;
+  padding: 18px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.u nav b {
+  color: #fff;
+  font-size: 19px;
+  padding: 0 10px 18px;
+}
+
+.u nav a {
+  color: #bfd0db;
+  padding: 10px 14px;
+  border-radius: 99px;
+  text-decoration: none;
+}
+
+.u nav a.active {
+  background: #ffffff1f;
+  color: #fff;
+  font-weight: 700;
+}
+
+.u nav .me {
+  margin-top: auto;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  border-top: 1px solid #ffffff26;
+  border-radius: 0;
+}
+
+.u .me i {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #3b6f8c;
+  display: grid;
+  place-items: center;
+  font-style: normal;
+  font-weight: 700;
+  color: #fff;
+  flex: none;
+}
+
+.u main {
+  flex: 1;
+  min-width: 0;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.u .hero {
+  background: #103a52;
+  color: #fff;
+  border-radius: 24px;
+  padding: 32px 28px;
+  margin-bottom: 18px;
+  position: relative;
+  overflow: hidden;
+}
+
+.u .hero h1 {
+  font-size: clamp(24px, 4.5vw, 44px);
+  max-width: 14ch;
+  margin: 0 0 6px;
+  color: #fff;
+  position: relative;
+  z-index: 1;
+}
+
+.u .hero:after {
+  content: '';
+  position: absolute;
+  width: 210px;
+  height: 210px;
+  border-radius: 50%;
+  border: 38px solid #3b6f8c;
+  right: -60px;
+  top: -60px;
+}
+
+.u input {
+  border: 1px solid #e4e8eb;
+  border-radius: 99px;
+  padding: 8px 14px;
+  background: #fff;
+  color: #103a52;
+  text-align: left;
+  cursor: text;
+  outline: none;
+}
+
+.u input:focus {
+  border-color: #3b6f8c;
+}
+
+.u .btn {
+  border: 1px solid #e4e8eb;
+  border-radius: 99px;
+  padding: 8px 14px;
+  background: #fff;
+  color: #103a52;
+  cursor: pointer;
+  text-align: center;
+  text-decoration: none;
+}
+
+.u .btn.on {
+  background: #103a52;
+  border-color: #103a52;
+  color: #fff;
+}
+
+.u .btn:disabled {
+  opacity: 0.5;
+}
+
+.u .row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.u .row input {
+  flex: 1;
+}
+
+.u .cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
+  gap: 14px;
+}
+
+.u .tix {
+  display: flex;
+  background: #fff;
+  border-radius: 18px;
+  overflow: hidden;
+}
+
+.u .day {
+  width: 76px;
+  flex: none;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-right: 3px dashed #f6f7f8;
+}
+
+.u .day b {
+  font-size: 30px;
+}
+
+.u .in,
+.u .box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  flex: 1;
+  min-width: 0;
+}
+
+.u .box {
+  background: #fff;
+  border-radius: 18px;
+}
+
+.u form.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.u .demo-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.u .demo-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+  padding: 10px 12px;
+  border: 1px solid #e4e8eb;
+  border-radius: 12px;
+  background: #f6f7f8;
+  color: #103a52;
+  cursor: pointer;
+}
+
+.u .demo-item:hover {
+  border-color: #3b6f8c;
+}
+
+.u .status-ok {
+  color: #1d7a52;
+  font-weight: 700;
+}
+
+.u .top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.u .love {
+  color: #a85b17;
+  font-size: 22px;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0;
+  line-height: 1;
+}
+
+.u small {
+  color: #687887;
+}
+
+.u .in .btn {
+  margin-top: auto;
+}
+
+.u .track {
+  height: 6px;
+  background: #e4e8eb;
+  border-radius: 3px;
+}
+
+.u .track i {
+  display: block;
+  height: 100%;
+  background: #3b6f8c;
+  border-radius: 3px;
+}
+
+.u .two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 700px) {
+  .u nav {
+    width: 112px;
+    font-size: 12px;
+    padding: 14px 5px;
+  }
+
+  .u main {
+    padding: 12px;
+  }
+}

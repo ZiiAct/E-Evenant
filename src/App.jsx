@@ -8,13 +8,25 @@ import ParticipantsPage from './pages/organizer/ParticipantsPage'
 import CheckinPage from './pages/organizer/CheckinPage'
 import ReportsPage from './pages/organizer/ReportsPage'
 import SettingsPage from './pages/organizer/SettingsPage'
+import UserLayout from './layouts/UserLayout'
+import HomePage from './pages/user/HomePage'
+import WishlistPage from './pages/user/WishlistPage'
+import EventDetailPage from './pages/user/EventDetailPage'
+import TicketsPage from './pages/user/TicketsPage'
+import ProfilePage from './pages/user/ProfilePage'
 
 export default function App() {
   return (
     <OrganizerProvider>
       <BrowserRouter>
         <Routes>
-          <Route path="/" element={<Navigate to="/organizer/dashboard" replace />} />
+          <Route element={<UserLayout />}>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/event/:id" element={<EventDetailPage />} />
+            <Route path="/wishlist" element={<WishlistPage />} />
+            <Route path="/tiket" element={<TicketsPage />} />
+            <Route path="/profil" element={<ProfilePage />} />
+          </Route>
           <Route path="/organizer" element={<OrganizerLayout />}>
             <Route index element={<Navigate to="/organizer/dashboard" replace />} />
             <Route path="dashboard" element={<DashboardPage />} />
@@ -25,7 +37,7 @@ export default function App() {
             <Route path="reports" element={<ReportsPage />} />
             <Route path="settings" element={<SettingsPage />} />
           </Route>
-          <Route path="*" element={<Navigate to="/organizer/dashboard" replace />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>
     </OrganizerProvider>
