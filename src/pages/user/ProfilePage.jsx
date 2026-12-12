@@ -1,35 +1,51 @@
-import { Navigate, useNavigate, useOutletContext } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { useAuth } from '../../context/AuthContext'
 import { useOrganizer } from '../../context/OrganizerContext'
 
 export default function ProfilePage() {
   const navigate = useNavigate()
-  const { email, login, account } = useOutletContext()
-  const { users, showToast } = useOrganizer()
+  const { user, isLoading, logout } = useAuth()
+  const { showToast } = useOrganizer()
 
-  if (!email) {
+  if (isLoading) {
+    return (
+      <div className="box">
+        <p>Memuat profil...</p>
+      </div>
+    )
+  }
+
+  if (!user) {
     return <Navigate to="/login" replace />
   }
 
-  const matchedUser = users.find((u) => u.email.toLowerCase() === email)
-  const displayName = account?.fullName || matchedUser?.fullName
+  const roleLabel = user.role === 'organizer' ? 'Organizer' : 'Peserta'
+
+  const handleLogout = async () => {
+    await logout()
+    showToast('Anda telah keluar dari akun.')
+    navigate('/login')
+  }
 
   return (
-    <div className="box">
+    <div className="box" style={{ maxWidth: 520 }}>
       <h1>Profil</h1>
-      {displayName && <b>{displayName}</b>}
-      <p>{email}</p>
-      {account && <small>Username: {account.username}</small>}
-      <button
-        type="button"
-        onClick={() => {
-          login('')
-          showToast('Anda telah keluar dari akun peserta.')
-          navigate('/login')
-        }}
-        className="btn"
-      >
-        Keluar
-      </button>
+      <span className="role-badge">{roleLabel}</span>
+      <b>{user.fullName}</b>
+      <p>{user.email}</p>
+      <small>Username: {user.username}</small>
+      {user.jobTitle && <small>Jabatan: {user.jobTitle}</small>}
+
+      <div className="row" style={{ marginTop: 8, marginBottom: 0 }}>
+        {user.role === 'organizer' && (
+          <Link to="/organizer/dashboard" className="btn on">
+            Buka Panel Organizer
+          </Link>
+        )}
+        <button type="button" onClick={handleLogout} className="btn">
+          Keluar
+        </button>
+      </div>
     </div>
   )
 }

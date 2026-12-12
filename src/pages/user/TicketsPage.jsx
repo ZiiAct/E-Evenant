@@ -6,7 +6,10 @@ import { formatDateLong, formatTimeWib } from '../../utils/helpers'
 export default function TicketsPage() {
   const { email, account } = useOutletContext()
   const { users, events, registrations, checkins, cancelRegistration } = useOrganizer()
-  const user = users.find((u) => u.email.toLowerCase() === email)
+  const normalizedEmail = (email || '').toLowerCase()
+  const user = normalizedEmail
+    ? users.find((u) => u.email.toLowerCase() === normalizedEmail)
+    : undefined
   const accountCodes = new Set(account?.ticketCodes || [])
   const mine = registrations.filter(
     (r) =>

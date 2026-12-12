@@ -263,6 +263,97 @@
   gap: 16px;
 }
 
+.u .field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.u .field label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #103a52;
+}
+
+.u .input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.u .input-wrap input {
+  width: 100%;
+  padding-right: 42px;
+}
+
+.u .input-toggle {
+  position: absolute;
+  right: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 0;
+  padding: 4px;
+  color: #3b6f8c;
+  cursor: pointer;
+}
+
+.u .input-toggle:hover {
+  color: #103a52;
+}
+
+.u input.input-error {
+  border-color: #c53030;
+  background: #fff5f5;
+}
+
+.u .field-error {
+  font-size: 12px;
+  font-weight: 600;
+  color: #c53030;
+}
+
+.u .auth-alert {
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #991b1b;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.u .remember-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #3b6f8c;
+  cursor: pointer;
+  user-select: none;
+}
+
+.u .remember-row input {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  accent-color: #103a52;
+  cursor: pointer;
+}
+
+.u .role-badge {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: #e6eff4;
+  color: #103a52;
+  font-size: 12px;
+  font-weight: 700;
+}
+
 @media (max-width: 700px) {
   .u nav {
     width: 112px;

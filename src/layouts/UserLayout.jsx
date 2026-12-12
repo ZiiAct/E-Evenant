@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import Toast from '../components/Toast'
-import { useOrganizer } from '../context/OrganizerContext'
-import { findParticipantAccount } from '../pages/user/LoginPage'
+import { useAuth } from '../context/AuthContext'
 import '../pages/user/User.css'
 
 const read = (key, fallback) => {
@@ -14,16 +13,13 @@ const read = (key, fallback) => {
 }
 
 export default function UserLayout() {
-  const { users } = useOrganizer()
-  const [email, setEmail] = useState(() => read('ev-email', ''))
+  const { user, logout } = useAuth()
   const [wishlist, setWishlist] = useState(() => read('ev-wishlist', []))
 
   const save = (key, value, set) => {
     localStorage.setItem(key, JSON.stringify(value))
     set(value)
   }
-
-  const login = (value) => save('ev-email', value.trim().toLowerCase(), setEmail)
 
   const toggleWish = (id) =>
     save(
@@ -34,12 +30,8 @@ export default function UserLayout() {
       setWishlist
     )
 
-  const account = findParticipantAccount(email)
-  const matchedUser = users.find((u) => u.email.toLowerCase() === email)
   const displayName =
-    account?.fullName ||
-    matchedUser?.fullName ||
-    (email ? email.split('@')[0] : '')
+    user?.fullName || (user?.email ? user.email.split('@')[0] : '')
 
   return (
     <div className="u">
@@ -50,13 +42,25 @@ export default function UserLayout() {
         </NavLink>
         <NavLink to="/wishlist">Wishlist</NavLink>
         <NavLink to="/tiket">Tiket Saya</NavLink>
-        <NavLink to={email ? '/profil' : '/login'} className="me">
+        {user?.role === 'organizer' && (
+          <NavLink to="/organizer/dashboard">Panel Organizer</NavLink>
+        )}
+        <NavLink to={user ? '/profil' : '/login'} className="me">
           <i>{displayName ? displayName[0].toUpperCase() : '?'}</i>
           <span>{displayName ? displayName.split(' ')[0] : 'Masuk'}</span>
         </NavLink>
       </nav>
       <main>
-        <Outlet context={{ email, login, wishlist, toggleWish, account }} />
+        <Outlet
+          context={{
+            user,
+            email: user?.email || '',
+            account: user,
+            logout,
+            wishlist,
+            toggleWish,
+          }}
+        />
       </main>
       <Toast />
     </div>

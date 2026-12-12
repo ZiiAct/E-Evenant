@@ -3,7 +3,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import express from 'express'
+import cookieParser from 'cookie-parser'
 import pool, { checkDbConnection } from './db.js'
+import authRouter from './routes/auth.js'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -14,6 +16,7 @@ const port = Number(process.env.PORT || 3000)
 
 app.set('trust proxy', 1)
 app.use(express.json())
+app.use(cookieParser())
 
 // Structured stdout request logging for `docker logs`
 app.use((req, res, next) => {
@@ -82,6 +85,8 @@ app.get('/api/events', async (_req, res) => {
     res.status(500).json({ error: 'Gagal mengambil data event dari database.' })
   }
 })
+
+app.use('/api/auth', authRouter)
 
 // Serve built React frontend in production / Docker container
 if (fs.existsSync(distDir)) {

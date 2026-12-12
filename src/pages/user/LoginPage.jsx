@@ -1,114 +1,238 @@
 import { useState } from 'react'
-import { Link, Navigate, useNavigate, useOutletContext } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { Lock, User } from 'lucide-react'
+import Toast from '../../components/Toast'
+import { useAuth } from '../../context/AuthContext'
 import { useOrganizer } from '../../context/OrganizerContext'
+import { loginSchema } from '../../schemas/authSchema'
+import './LoginPage.css'
 
-const SEED_USERS = {
-  peserta1: {
-    username: 'peserta1',
-    email: 'peserta1@e-evenant.test',
-    password: 'Peserta123!',
-    fullName: 'Peserta 1',
-    ticketCodes: ['EVN-2026-A7K9Q2'],
-  },
-  peserta2: {
-    username: 'peserta2',
-    email: 'peserta2@e-evenant.test',
-    password: 'Peserta123!',
-    fullName: 'Peserta 2',
-    ticketCodes: ['EVN-2026-T4R9P1'],
-  },
-  peserta3: {
-    username: 'peserta3',
-    email: 'peserta3@e-evenant.test',
-    password: 'Peserta123!',
-    fullName: 'Peserta 3',
-    ticketCodes: ['EVN-2026-X1Y7W4'],
-  },
-}
-
-// eslint-disable-next-line react-refresh/only-export-components
-export function findParticipantAccount(identifier = '') {
-  const key = identifier.trim().toLowerCase()
-  return Object.values(SEED_USERS).find(
-    (u) => u.email === key || u.username === key
-  )
+function getSafeRedirectPath(userRole, fromLocation) {
+  const pathname = fromLocation?.pathname
+  if (userRole === 'organizer') {
+    if (pathname && (pathname.startsWith('/organizer') || pathname === '/')) {
+      return pathname
+    }
+    return '/organizer/dashboard'
+  }
+  if (pathname && !pathname.startsWith('/organizer') && pathname !== '/login') {
+    return pathname
+  }
+  return '/tiket'
 }
 
 export default function LoginPage() {
   const navigate = useNavigate()
-  const { email, login } = useOutletContext()
-  const { users, showToast } = useOrganizer()
-  const [identifier, setIdentifier] = useState('')
-  const [password, setPassword] = useState('')
+  const location = useLocation()
+  const { user, isLoading, login } = useAuth()
+  const { showToast } = useOrganizer()
+  const [showPassword, setShowPassword] = useState(false)
 
-  if (email) {
-    return <Navigate to="/profil" replace />
+  const {
+    register,
+    handleSubmit,
+    setError,
+    clearErrors,
+    formState: { errors, isSubmitting },
+  } = useForm({
+    mode: 'onTouched',
+    resolver: zodResolver(loginSchema),
+    defaultValues: {
+      identifier: '',
+      password: '',
+      rememberMe: false,
+    },
+  })
+
+  if (!isLoading && user) {
+    return (
+      <Navigate
+        to={user.role === 'organizer' ? '/organizer/dashboard' : '/tiket'}
+        replace
+      />
+    )
   }
 
-  const submit = (ev) => {
-    ev.preventDefault()
-    const key = identifier.trim().toLowerCase()
-    const seed = findParticipantAccount(key)
-
-    if (seed) {
-      if (password !== seed.password) {
-        showToast('Email/username atau password salah.', 'danger')
-        return
+  const onSubmit = async (values) => {
+    clearErrors('root.serverError')
+    try {
+      const loggedUser = await login(values)
+      showToast(`Berhasil masuk sebagai ${loggedUser.fullName}.`)
+      const targetPath = getSafeRedirectPath(
+        loggedUser.role,
+        location.state?.from
+      )
+      navigate(targetPath, { replace: true })
+    } catch (err) {
+      if (err?.fieldErrors?.identifier?.[0]) {
+        setError('identifier', {
+          type: 'server',
+          message: err.fieldErrors.identifier[0],
+        })
       }
-      login(seed.email)
-      showToast(`Berhasil masuk sebagai ${seed.fullName}.`)
-      navigate('/tiket')
-      return
+      if (err?.fieldErrors?.password?.[0]) {
+        setError('password', {
+          type: 'server',
+          message: err.fieldErrors.password[0],
+        })
+      }
+      setError('root.serverError', {
+        type: 'server',
+        message: err?.message || 'Gagal masuk. Silakan coba lagi.',
+      })
     }
-
-    const participant = users.find(
-      (u) =>
-        u.role === 'participant' &&
-        (u.email.toLowerCase() === key || u.username.toLowerCase() === key)
-    )
-    if (participant) {
-      login(participant.email)
-      showToast(`Berhasil masuk sebagai ${participant.fullName}.`)
-      navigate('/tiket')
-      return
-    }
-
-    showToast('Akun peserta tidak ditemukan.', 'warning')
   }
 
   return (
-    <div className="box" style={{ maxWidth: 440 }}>
-      <h1>Masuk</h1>
-      <small>
-        Masuk ke akun peserta E-Evenant untuk melihat tiket dan mendaftar event.
-      </small>
-      <form onSubmit={submit} className="stack">
-        <input
-          name="identifier"
-          value={identifier}
-          onChange={(e) => setIdentifier(e.target.value)}
-          required
-          placeholder="Email atau username"
-        />
-        <input
-          name="password"
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-          placeholder="Password"
-        />
-        <button type="submit" className="btn on">
-          Masuk
-        </button>
-      </form>
-      <small>
-        Kembali ke{' '}
-        <Link to="/" className="underline">
-          Beranda
-        </Link>
-        .
-      </small>
+    <div className="auth-screen">
+      <section className="auth-hero" aria-label="E-Evenant Portal">
+        <div className="auth-ring auth-ring-top" aria-hidden="true" />
+        <div className="auth-ring auth-ring-bottom" aria-hidden="true" />
+        <div className="auth-ring auth-ring-accent" aria-hidden="true" />
+
+        <div className="auth-brand">
+          <span className="auth-brand-name">E-Evenant</span>
+          <span className="auth-brand-tag">Event &amp; Seminar</span>
+        </div>
+
+        <div className="auth-hero-content">
+          <p className="auth-hero-eyebrow">Portal Terpadu</p>
+          <h1>Selamat datang kembali.</h1>
+          <p className="auth-hero-desc">
+            Masuk dengan satu akun untuk mengakses tiket digital peserta maupun
+            mengelola acara, kuota, dan check-in gerbang di Panel Organizer.
+          </p>
+        </div>
+
+        <div className="auth-hero-highlights">
+          <span className="auth-highlight-pill">Tiket Digital QR</span>
+          <span className="auth-highlight-pill">Check-in Real-Time</span>
+          <span className="auth-highlight-pill">Akses Berbasis Role</span>
+        </div>
+      </section>
+
+      <section className="auth-form-panel" aria-label="Form Login">
+        <div className="auth-form-inner">
+          <h2 className="auth-form-title">Masuk</h2>
+          <p className="auth-form-subtitle">
+            Masukkan email atau username akun E-Evenant Anda.
+          </p>
+
+          {errors.root?.serverError?.message && (
+            <div className="auth-server-alert" role="alert">
+              {errors.root.serverError.message}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit(onSubmit)} className="auth-form" noValidate>
+            <div className="auth-field">
+              <label htmlFor="identifier" className="auth-label">
+                Email atau Username
+              </label>
+              <div
+                className={`auth-input-box ${errors.identifier ? 'has-error' : ''}`}
+              >
+                <span className="auth-input-icon" aria-hidden="true">
+                  <User size={17} />
+                </span>
+                <input
+                  id="identifier"
+                  type="text"
+                  autoComplete="username"
+                  placeholder="peserta1 atau admin1@e-evenant.test"
+                  aria-invalid={Boolean(errors.identifier)}
+                  {...register('identifier')}
+                />
+              </div>
+              {errors.identifier && (
+                <span className="auth-field-error" role="alert">
+                  {errors.identifier.message}
+                </span>
+              )}
+            </div>
+
+            <div className="auth-field">
+              <label htmlFor="password" className="auth-label">
+                Password
+              </label>
+              <div
+                className={`auth-input-box has-toggle ${errors.password ? 'has-error' : ''}`}
+              >
+                <span className="auth-input-icon" aria-hidden="true">
+                  <Lock size={17} />
+                </span>
+                <input
+                  id="password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  placeholder="Minimal 8 karakter"
+                  aria-invalid={Boolean(errors.password)}
+                  {...register('password')}
+                />
+                <button
+                  type="button"
+                  className="auth-show-btn"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={
+                    showPassword ? 'Sembunyikan password' : 'Tampilkan password'
+                  }
+                >
+                  {showPassword ? 'HIDE' : 'SHOW'}
+                </button>
+              </div>
+              {errors.password && (
+                <span className="auth-field-error" role="alert">
+                  {errors.password.message}
+                </span>
+              )}
+            </div>
+
+            <div className="auth-meta-row">
+              <label className="auth-remember">
+                <input type="checkbox" {...register('rememberMe')} />
+                <span>Ingat saya (7 hari)</span>
+              </label>
+              <button
+                type="button"
+                className="auth-forgot-btn"
+                onClick={() =>
+                  showToast(
+                    'Hubungi administrator E-Evenant untuk reset password akun Anda.',
+                    'warning'
+                  )
+                }
+              >
+                Lupa password?
+              </button>
+            </div>
+
+            <button
+              type="submit"
+              className="auth-submit-btn"
+              disabled={isSubmitting}
+            >
+              {isSubmitting ? 'Memverifikasi...' : 'Masuk'}
+            </button>
+
+            <div className="auth-divider">
+              <span>atau</span>
+            </div>
+
+            <Link to="/" className="auth-secondary-btn">
+              Kembali ke Beranda
+            </Link>
+          </form>
+
+          <p className="auth-footer-note">
+            Hak akses <strong>Peserta</strong> &amp; <strong>Organizer</strong>{' '}
+            ditentukan otomatis dari database.
+          </p>
+        </div>
+      </section>
+
+      <Toast />
     </div>
   )
 }

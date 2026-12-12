@@ -9,11 +9,14 @@ import {
   initialPreferences,
 } from '../data/mockData'
 import { formatTimeShort, generateTicketCode } from '../utils/helpers'
+import { useAuth } from './AuthContext'
 
 const OrganizerContext = createContext(null)
 
 export function OrganizerProvider({ children }) {
+  const { user: authUser } = useAuth()
   const [users, setUsers] = useState(initialUsers)
+  const [profileOverrides, setProfileOverrides] = useState({})
   const [categories, setCategories] = useState(initialCategories)
   const [events, setEvents] = useState(initialEvents)
   const [registrations, setRegistrations] = useState(initialRegistrations)
@@ -34,10 +37,23 @@ export function OrganizerProvider({ children }) {
     setToast(null)
   }, [])
 
-  const currentUser = useMemo(
-    () => users.find((u) => u.role === 'organizer') || users[0],
-    [users]
-  )
+  const currentUser = useMemo(() => {
+    const baseUser =
+      authUser?.role === 'organizer'
+        ? {
+            userId: String(authUser.id),
+            username: authUser.username,
+            fullName: authUser.fullName,
+            email: authUser.email,
+            role: authUser.role,
+            jobTitle: authUser.jobTitle || 'Event Lead',
+            profilePicture: authUser.profilePictureUrl || '',
+          }
+        : users.find((u) => u.role === 'organizer') || users[0]
+
+    const override = profileOverrides[baseUser.userId]
+    return override ? { ...baseUser, ...override } : baseUser
+  }, [authUser, users, profileOverrides])
 
   const getEventStats = useCallback(
     (eventId) => {
@@ -400,26 +416,33 @@ export function OrganizerProvider({ children }) {
   // --- PROFILE & SETTINGS ---
   const updateOrganizerProfile = useCallback(
     (payload) => {
+      const nextFields = {
+        fullName: payload.fullName.trim(),
+        username: payload.username.trim(),
+        email: payload.email.trim(),
+        jobTitle: payload.jobTitle?.trim() || currentUser.jobTitle,
+        profilePicture:
+          payload.profilePicture !== undefined
+            ? payload.profilePicture
+            : currentUser.profilePicture,
+      }
+      setProfileOverrides((prev) => ({
+        ...prev,
+        [currentUser.userId]: nextFields,
+      }))
       setUsers((prev) =>
         prev.map((u) =>
-          u.userId === currentUser.userId
-            ? {
-                ...u,
-                fullName: payload.fullName.trim(),
-                username: payload.username.trim(),
-                email: payload.email.trim(),
-                jobTitle: payload.jobTitle?.trim() || u.jobTitle,
-                profilePicture:
-                  payload.profilePicture !== undefined
-                    ? payload.profilePicture
-                    : u.profilePicture,
-              }
-            : u
+          u.userId === currentUser.userId ? { ...u, ...nextFields } : u
         )
       )
       showToast('Profil penyelenggara berhasil diperbarui.')
     },
-    [currentUser.userId, showToast]
+    [
+      currentUser.userId,
+      currentUser.jobTitle,
+      currentUser.profilePicture,
+      showToast,
+    ]
   )
 
   const updatePreferences = useCallback(

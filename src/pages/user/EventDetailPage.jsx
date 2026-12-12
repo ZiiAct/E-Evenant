@@ -1,12 +1,11 @@
 import { Link, useNavigate, useOutletContext, useParams } from 'react-router-dom'
 import { useOrganizer } from '../../context/OrganizerContext'
 import { formatDateLong, formatTimeWib } from '../../utils/helpers'
-import { findParticipantAccount } from './LoginPage'
 
 export default function EventDetailPage() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { email, login, account } = useOutletContext()
+  const { email, account } = useOutletContext()
   const { events, users, registrations, getEventStats, addParticipantRegistration, showToast } = useOrganizer()
   const event = events.find((e) => e.eventId === id && e.status === 'published')
   if (!event) {
@@ -20,7 +19,8 @@ export default function EventDetailPage() {
   const stats = getEventStats(id)
   const full = stats.isFull
   const left = Math.max(0, event.quota - stats.confirmedCount)
-  const loggedUser = users.find((u) => u.email.toLowerCase() === email)
+  const normalizedEmail = (email || '').toLowerCase()
+  const loggedUser = users.find((u) => u.email.toLowerCase() === normalizedEmail)
   const defaultName = account?.fullName || loggedUser?.fullName || ''
 
   const submit = (ev) => {
@@ -28,7 +28,9 @@ export default function EventDetailPage() {
     const form = new FormData(ev.currentTarget)
     const mail = form.get('email').trim().toLowerCase()
     const user = users.find((u) => u.email.toLowerCase() === mail)
-    const accountCodes = new Set(findParticipantAccount(mail)?.ticketCodes || [])
+    const accountCodes = new Set(
+      mail === normalizedEmail ? account?.ticketCodes || [] : []
+    )
     if (
       registrations.some(
         (r) =>
@@ -39,7 +41,6 @@ export default function EventDetailPage() {
     )
       return showToast('Email ini sudah terdaftar di event tersebut.', 'warning')
     addParticipantRegistration({ fullName: form.get('fullName'), email: mail, eventId: id })
-    login(mail)
     navigate('/tiket')
   }
 
