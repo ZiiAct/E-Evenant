@@ -1,11 +1,14 @@
 import { useState } from 'react'
-import { Outlet } from 'react-router-dom'
+import { Outlet, useNavigate } from 'react-router-dom'
 import { Menu, ExternalLink, LogOut } from 'lucide-react'
 import Sidebar from '../components/Sidebar'
 import Toast from '../components/Toast'
+import { useAuth } from '../context/AuthContext'
 import { useOrganizer } from '../context/OrganizerContext'
 
 export default function OrganizerLayout() {
+  const navigate = useNavigate()
+  const { logout } = useAuth()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [modalAction, setModalAction] = useState(null) // 'portal' | 'logout' | null
   const { showToast, currentUser } = useOrganizer()
@@ -69,7 +72,7 @@ export default function OrganizerLayout() {
                 </h2>
                 <p className="text-[13px] text-[#64748B] mt-0.5">
                   {modalAction === 'portal'
-                    ? 'Pratinjau katalog event publik E-Evenant.'
+                    ? 'Buka katalog event publik E-Evenant di Portal Peserta.'
                     : `Sesi aktif sebagai ${currentUser.fullName} (${currentUser.jobTitle || 'Event Lead'}).`}
                 </p>
               </div>
@@ -77,7 +80,7 @@ export default function OrganizerLayout() {
 
             <p className="mt-4 text-[13.5px] text-[#475569] leading-relaxed">
               {modalAction === 'portal'
-                ? 'Halaman Portal Peserta akan dihubungkan saat integrasi modul publik selesai. Saat ini Anda berada di pratinjau Panel Admin / Organizer.'
+                ? 'Buka katalog event publik E-Evenant di Portal Peserta.'
                 : 'Apakah Anda yakin ingin mengakhiri sesi organizer saat ini?'}
             </p>
 
@@ -91,19 +94,20 @@ export default function OrganizerLayout() {
               </button>
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
                   const action = modalAction
                   setModalAction(null)
-                  showToast(
-                    action === 'portal'
-                      ? 'Pratinjau Portal Peserta belum diaktifkan pada mode demo organizer.'
-                      : 'Sesi berhasil disimulasikan keluar. Tetap di mode pratinjau organizer.',
-                    'neutral'
-                  )
+                  if (action === 'portal') {
+                    navigate('/')
+                    return
+                  }
+                  await logout()
+                  showToast('Anda telah keluar dari Panel Organizer.')
+                  navigate('/login')
                 }}
                 className="px-4 py-2 text-[13px] font-medium text-white bg-[#0F3B52] rounded-lg hover:bg-[#0B2D40] cursor-pointer"
               >
-                {modalAction === 'portal' ? 'Mengerti' : 'Konfirmasi Keluar'}
+                {modalAction === 'portal' ? 'Buka Portal Peserta' : 'Konfirmasi Keluar'}
               </button>
             </div>
           </div>
