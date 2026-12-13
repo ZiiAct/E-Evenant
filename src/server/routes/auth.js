@@ -2,7 +2,10 @@ import crypto from 'node:crypto'
 import { Router } from 'express'
 import bcrypt from 'bcryptjs'
 import pool from '../db.js'
-import { loginPayloadSchema } from '../schemas/authSchema.js'
+import {
+  loginPayloadSchema,
+  profileUpdatePayloadSchema,
+} from '../schemas/authSchema.js'
 import { loginRateLimiter } from '../middleware/rateLimiter.js'
 import {
   SESSION_COOKIE_NAME,
@@ -10,6 +13,7 @@ import {
   formatSessionUser,
   getSessionCookieOptions,
   hashSessionToken,
+  requireAuth,
   resolveSessionUser,
 } from '../middleware/auth.js'
 
@@ -102,6 +106,68 @@ authRouter.get('/me', async (req, res) => {
   } catch (error) {
     console.error('[GET /api/auth/me] error:', error.message)
     return res.status(500).json({ error: 'Gagal memeriksa sesi pengguna.' })
+  }
+})
+
+authRouter.put('/profile', requireAuth, async (req, res) => {
+  try {
+    const parsed = profileUpdatePayloadSchema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: 'Data profil tidak valid.',
+        fieldErrors: parsed.error.flatten().fieldErrors,
+      })
+    }
+
+    const {
+      fullName,
+      username,
+      email,
+      phoneNumber,
+      currentPassword,
+      newPassword,
+    } = parsed.data
+
+    let passwordHash = null
+    if (newPassword) {
+      const [rows] = await pool.execute(
+        'SELECT password_hash FROM users WHERE id = ? LIMIT 1',
+        [req.user.id]
+      )
+      if (rows.length === 0 || !(await bcrypt.compare(currentPassword, rows[0].password_hash))) {
+        return res.status(400).json({
+          error: 'Password lama tidak sesuai.',
+          fieldErrors: { currentPassword: ['Password lama tidak sesuai.'] },
+        })
+      }
+      passwordHash = await bcrypt.hash(newPassword, 12)
+    }
+
+    await pool.execute(
+      `UPDATE users
+       SET full_name = ?, username = ?, email = ?, phone_number = ?,
+           password_hash = COALESCE(?, password_hash)
+       WHERE id = ?`,
+      [fullName, username, email, phoneNumber, passwordHash, req.user.id]
+    )
+
+    return res.status(200).json({
+      user: {
+        ...req.user,
+        fullName,
+        username,
+        email,
+        phoneNumber,
+      },
+    })
+  } catch (error) {
+    if (error.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({
+        error: 'Username atau email tersebut sudah digunakan.',
+      })
+    }
+    console.error('[PUT /api/auth/profile] error:', error.message)
+    return res.status(500).json({ error: 'Gagal memperbarui profil.' })
   }
 })
 

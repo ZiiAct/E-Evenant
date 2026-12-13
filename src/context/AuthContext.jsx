@@ -81,6 +81,26 @@ export function AuthProvider({ children }) {
     return data.user
   }, [])
 
+  const updateProfile = useCallback(async (profile) => {
+    const res = await fetch('/api/auth/profile', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify(profile),
+    })
+    const data = await parseJsonSafely(res)
+
+    if (!res.ok) {
+      const err = new Error(data?.error || 'Gagal memperbarui profil.')
+      err.status = res.status
+      err.fieldErrors = data?.fieldErrors
+      throw err
+    }
+
+    setUser(data.user)
+    return data.user
+  }, [])
+
   const logout = useCallback(async () => {
     try {
       await fetch('/api/auth/logout', {
@@ -98,10 +118,11 @@ export function AuthProvider({ children }) {
       isLoading,
       isAuthenticated: Boolean(user),
       login,
+      updateProfile,
       logout,
       refreshAuth,
     }),
-    [user, isLoading, login, logout, refreshAuth]
+    [user, isLoading, login, updateProfile, logout, refreshAuth]
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
