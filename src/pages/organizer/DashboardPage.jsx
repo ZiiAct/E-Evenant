@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { QrCode } from 'lucide-react'
 import PageHeader from '../../components/PageHeader'
 import KpiStrip from '../../components/KpiStrip'
 import StatusBadge from '../../components/StatusBadge'
@@ -87,13 +88,6 @@ export default function DashboardPage() {
               className="px-4 py-2.5 text-[13px] font-medium text-[#0F3B52] bg-white border border-[#CBD5E1] rounded-lg hover:bg-[#F8FAFC] transition-colors cursor-pointer"
             >
               Unduh Ringkasan
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/organizer/events?mode=create')}
-              className="px-4 py-2.5 text-[13px] font-medium text-white bg-[#0F3B52] rounded-lg hover:bg-[#0B2D40] transition-colors cursor-pointer"
-            >
-              Buat Event Baru
             </button>
           </>
         }
@@ -211,7 +205,10 @@ export default function DashboardPage() {
                             }
                             className="px-3.5 py-2 text-[12.5px] font-medium text-white bg-[#0F3B52] rounded-lg hover:bg-[#0B2D40] transition-colors cursor-pointer"
                           >
-                            Buka Scanner
+                            <span className="inline-flex items-center gap-1.5">
+                              <QrCode className="w-3.5 h-3.5" />
+                              Check-in Scanner
+                            </span>
                           </button>
                         </>
                       ) : (
@@ -228,11 +225,14 @@ export default function DashboardPage() {
                           <button
                             type="button"
                             onClick={() =>
-                              navigate(`/organizer/events?edit=${ev.eventId}`)
+                              navigate(`/organizer/checkin?eventId=${ev.eventId}`)
                             }
-                            className="px-3.5 py-2 text-[12.5px] font-medium text-[#0F3B52] bg-white border border-[#CBD5E1] rounded-lg hover:bg-[#F8FAFC] transition-colors cursor-pointer"
+                            className="px-3.5 py-2 text-[12.5px] font-medium text-white bg-[#0F3B52] rounded-lg hover:bg-[#0B2D40] transition-colors cursor-pointer"
                           >
-                            Kelola Event
+                            <span className="inline-flex items-center gap-1.5">
+                              <QrCode className="w-3.5 h-3.5" />
+                              Check-in Scanner
+                            </span>
                           </button>
                         </>
                       )}

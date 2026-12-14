@@ -1,6 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Search, Pencil, Eye, ChevronDown } from 'lucide-react'
+import {
+  Search,
+  Pencil,
+  Eye,
+  ChevronDown,
+  Trash2,
+  QrCode,
+  X,
+  AlertTriangle,
+} from 'lucide-react'
 import PageHeader from '../../components/PageHeader'
 import KpiStrip from '../../components/KpiStrip'
 import StatusBadge from '../../components/StatusBadge'
@@ -42,10 +51,15 @@ function getEventBadge(ev, stats) {
 export default function EventsPage() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
-  const { events, categories, getEventStats, createEvent, updateEvent } =
-    useOrganizer()
+  const {
+    events,
+    categories,
+    getEventStats,
+    createEvent,
+    updateEvent,
+    deleteEvent,
+  } = useOrganizer()
 
-  const formRef = useRef(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all')
@@ -82,6 +96,10 @@ export default function EventsPage() {
     }
   })
   const [formError, setFormError] = useState('')
+  const [isFormModalOpen, setIsFormModalOpen] = useState(
+    initialModeParam === 'create' || Boolean(initialEditParam)
+  )
+  const [deleteTarget, setDeleteTarget] = useState(null)
 
   const loadEventToForm = (ev) => {
     if (!ev) return
@@ -98,6 +116,7 @@ export default function EventsPage() {
       status: ev.status,
     })
     setFormError('')
+    setIsFormModalOpen(true)
   }
 
   const startCreateMode = () => {
@@ -108,9 +127,7 @@ export default function EventsPage() {
       categoryId: categories[0]?.categoryId || 'cat-01',
     })
     setFormError('')
-    setTimeout(() => {
-      formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    }, 60)
+    setIsFormModalOpen(true)
   }
 
   // Scroll to form when navigated with ?mode=create or ?edit=evt-xx
@@ -118,11 +135,7 @@ export default function EventsPage() {
     const modeParam = searchParams.get('mode')
     const editParam = searchParams.get('edit')
     if (modeParam === 'create' || editParam) {
-      const timer = setTimeout(() => {
-        formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      }, 60)
       setSearchParams({}, { replace: true })
-      return () => clearTimeout(timer)
     }
     return undefined
   }, [searchParams, setSearchParams])
@@ -232,20 +245,27 @@ export default function EventsPage() {
 
     setFormError('')
     if (formMode === 'create') {
-      const created = createEvent(formData)
-      loadEventToForm(created)
+      createEvent(formData)
+      setIsFormModalOpen(false)
     } else if (editingEventId) {
       updateEvent(editingEventId, formData)
+      setIsFormModalOpen(false)
     }
   }
 
   const handleCancelForm = () => {
     setFormError('')
-    if (formMode === 'edit' && editingEvent) {
-      loadEventToForm(editingEvent)
-    } else {
-      const fallback = events.find((e) => e.eventId === 'evt-02') || events[0]
+    setIsFormModalOpen(false)
+  }
+
+  const confirmDeleteEvent = () => {
+    if (!deleteTarget) return
+    const deleted = deleteEvent(deleteTarget.eventId)
+    if (deleted) {
+      setDeleteTarget(null)
+      const fallback = events.find((ev) => ev.eventId !== deleteTarget.eventId)
       if (fallback) loadEventToForm(fallback)
+      setIsFormModalOpen(false)
     }
   }
 
@@ -370,33 +390,39 @@ export default function EventsPage() {
                         </StatusBadge>
                       </td>
                       <td className="py-4 px-6 text-right whitespace-nowrap">
-                        {ev.status === 'closed' ? (
+                        <div className="inline-flex items-center gap-2">
                           <button
                             type="button"
                             onClick={() =>
-                              navigate(`/organizer/reports?eventId=${ev.eventId}`)
+                              navigate(`/organizer/checkin?eventId=${ev.eventId}`)
                             }
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-medium text-[#0F3B52] bg-white border border-[#CBD5E1] rounded-lg hover:bg-[#F8FAFC] cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-medium text-white bg-[#0F3B52] rounded-lg hover:bg-[#0B2D40] cursor-pointer"
                           >
-                            <Eye className="w-3.5 h-3.5" />
-                            <span>Lihat</span>
+                            <QrCode className="w-3.5 h-3.5" />
+                            <span>Check-in</span>
                           </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              loadEventToForm(ev)
-                              formRef.current?.scrollIntoView({
-                                behavior: 'smooth',
-                                block: 'start',
-                              })
-                            }}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-medium text-[#0F3B52] bg-white border border-[#CBD5E1] rounded-lg hover:bg-[#F8FAFC] cursor-pointer"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                            <span>Edit</span>
-                          </button>
-                        )}
+                          {ev.status === 'closed' ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                navigate(`/organizer/reports?eventId=${ev.eventId}`)
+                              }
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-medium text-[#0F3B52] bg-white border border-[#CBD5E1] rounded-lg hover:bg-[#F8FAFC] cursor-pointer"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>Lihat</span>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => loadEventToForm(ev)}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-medium text-[#0F3B52] bg-white border border-[#CBD5E1] rounded-lg hover:bg-[#F8FAFC] cursor-pointer"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                              <span>Edit</span>
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   )
@@ -417,21 +443,34 @@ export default function EventsPage() {
         </div>
       </div>
 
-      {/* Create / Edit Event Form Card */}
-      <section
-        ref={formRef}
-        className="bg-white border border-[#E2E8F0] rounded-xl p-6 sm:p-7"
-      >
-        <div className="pb-5 border-b border-[#E2E8F0]">
-          <h2 className="text-[17px] font-bold text-[#0F2C3D]">
-            {formMode === 'create'
-              ? 'Buat Event Baru'
-              : `Edit Event: ${editingEvent?.title || ''}`}
-          </h2>
-          <p className="text-[12.5px] text-[#64748B] mt-1">
-            Informasi acara
-          </p>
-        </div>
+      {/* Create / Edit Event Modal */}
+      {isFormModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-[1px]"
+          role="dialog"
+          aria-modal="true"
+        >
+          <section className="bg-white border border-[#E2E8F0] rounded-xl w-full max-w-4xl max-h-[90vh] overflow-y-auto p-6 sm:p-7">
+            <div className="pb-5 border-b border-[#E2E8F0] flex items-start justify-between gap-4">
+              <div>
+                <h2 className="text-[17px] font-bold text-[#0F2C3D]">
+                  {formMode === 'create'
+                    ? 'Buat Event Baru'
+                    : `Edit Event: ${editingEvent?.title || ''}`}
+                </h2>
+                <p className="text-[12.5px] text-[#64748B] mt-1">
+                  Informasi acara
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleCancelForm}
+                className="p-1.5 rounded-lg text-[#64748B] hover:text-[#0F2C3D] hover:bg-[#F1F5F9] cursor-pointer"
+                aria-label="Tutup modal"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-5">
           {/* Nama Event */}
@@ -591,7 +630,20 @@ export default function EventsPage() {
           )}
 
           {/* Form Footer Actions */}
-          <div className="pt-4 border-t border-[#E2E8F0] flex items-center justify-end gap-3">
+          <div className="pt-4 border-t border-[#E2E8F0] flex items-center justify-between gap-3">
+            {formMode === 'edit' && editingEvent ? (
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(editingEvent)}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 text-[13px] font-medium text-[#B91C1C] bg-white border border-[#FECACA] rounded-lg hover:bg-[#FEF2F2] cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>Hapus Event</span>
+              </button>
+            ) : (
+              <span />
+            )}
+            <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={handleCancelForm}
@@ -605,9 +657,52 @@ export default function EventsPage() {
             >
               {formMode === 'create' ? 'Simpan Event Baru' : 'Simpan Perubahan'}
             </button>
+            </div>
           </div>
         </form>
-      </section>
+          </section>
+        </div>
+      )}
+
+      {deleteTarget && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-[1px]"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="bg-white border border-[#E2E8E0] rounded-xl max-w-md w-full p-6">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-lg bg-[#FEF3C7] text-[#B45309] flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-[16px] font-bold text-[#0F2C3D]">
+                  Hapus Event?
+                </h3>
+                <p className="text-[13.5px] text-[#475569] mt-1 leading-relaxed">
+                  Event <span className="font-semibold text-[#0F2C3D]">{deleteTarget.title}</span> beserta data pendaftaran, check-in, dan log terkait akan dihapus permanen.
+                </p>
+              </div>
+            </div>
+            <div className="mt-6 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                className="px-4 py-2 text-[13px] font-medium text-[#0F3B52] bg-white border border-[#CBD5E1] rounded-lg hover:bg-[#F8FAFC] cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={confirmDeleteEvent}
+                className="px-4 py-2 text-[13px] font-medium text-white bg-[#B91C1C] rounded-lg hover:bg-[#991B1B] cursor-pointer"
+              >
+                Ya, Hapus
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

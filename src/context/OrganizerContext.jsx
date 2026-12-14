@@ -41,14 +41,14 @@ export function OrganizerProvider({ children }) {
     const baseUser =
       authUser?.role === 'organizer'
         ? {
-            userId: String(authUser.id),
-            username: authUser.username,
-            fullName: authUser.fullName,
-            email: authUser.email,
-            role: authUser.role,
-            jobTitle: authUser.jobTitle || 'Event Lead',
-            profilePicture: authUser.profilePictureUrl || '',
-          }
+          userId: String(authUser.id),
+          username: authUser.username,
+          fullName: authUser.fullName,
+          email: authUser.email,
+          role: authUser.role,
+          jobTitle: authUser.jobTitle || 'Event Lead',
+          profilePicture: authUser.profilePictureUrl || '',
+        }
         : users.find((u) => u.role === 'organizer') || users[0]
 
     const override = profileOverrides[baseUser.userId]
@@ -161,6 +161,31 @@ export function OrganizerProvider({ children }) {
     [showToast]
   )
 
+  const deleteEvent = useCallback(
+    (eventId) => {
+      const target = events.find((ev) => ev.eventId === eventId)
+      if (!target) return false
+
+      const registrationIds = new Set(
+        registrations
+          .filter((registration) => registration.eventId === eventId)
+          .map((registration) => registration.registrationId)
+      )
+
+      setEvents((prev) => prev.filter((ev) => ev.eventId !== eventId))
+      setRegistrations((prev) =>
+        prev.filter((registration) => registration.eventId !== eventId)
+      )
+      setCheckins((prev) =>
+        prev.filter((checkin) => !registrationIds.has(checkin.registrationId))
+      )
+      setScanLogs((prev) => prev.filter((log) => log.eventId !== eventId))
+      showToast(`Event "${target.title}" berhasil dihapus.`)
+      return true
+    },
+    [events, registrations, showToast]
+  )
+
   // --- CATEGORY CRUD ---
   const createCategory = useCallback(
     (payload) => {
@@ -182,10 +207,10 @@ export function OrganizerProvider({ children }) {
         prev.map((cat) =>
           cat.categoryId === categoryId
             ? {
-                ...cat,
-                name: payload.name.trim(),
-                description: payload.description.trim(),
-              }
+              ...cat,
+              name: payload.name.trim(),
+              description: payload.description.trim(),
+            }
             : cat
         )
       )
@@ -469,6 +494,7 @@ export function OrganizerProvider({ children }) {
       getEventStats,
       createEvent,
       updateEvent,
+      deleteEvent,
       createCategory,
       updateCategory,
       deleteCategory,
@@ -495,6 +521,7 @@ export function OrganizerProvider({ children }) {
       getEventStats,
       createEvent,
       updateEvent,
+      deleteEvent,
       createCategory,
       updateCategory,
       deleteCategory,

@@ -1,5 +1,5 @@
-import { useMemo, useRef, useState } from 'react'
-import { Search, Pencil, Trash2, Plus, AlertTriangle } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Search, Pencil, Trash2, Plus, AlertTriangle, X } from 'lucide-react'
 import PageHeader from '../../components/PageHeader'
 import KpiStrip from '../../components/KpiStrip'
 import StatusBadge from '../../components/StatusBadge'
@@ -14,13 +14,13 @@ export default function CategoriesPage() {
     deleteCategory,
   } = useOrganizer()
 
-  const formRef = useRef(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [formMode, setFormMode] = useState('create') // 'create' | 'edit'
   const [editingId, setEditingId] = useState(null)
   const [formData, setFormData] = useState({ name: '', description: '' })
   const [formError, setFormError] = useState('')
   const [deleteTarget, setDeleteTarget] = useState(null)
+  const [isFormModalOpen, setIsFormModalOpen] = useState(false)
 
   const categoryRows = useMemo(() => {
     return categories.map((cat) => {
@@ -73,9 +73,7 @@ export default function CategoriesPage() {
     setEditingId(null)
     setFormData({ name: '', description: '' })
     setFormError('')
-    setTimeout(() => {
-      formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    }, 60)
+    setIsFormModalOpen(true)
   }
 
   const startEdit = (cat) => {
@@ -83,9 +81,7 @@ export default function CategoriesPage() {
     setEditingId(cat.categoryId)
     setFormData({ name: cat.name, description: cat.description })
     setFormError('')
-    setTimeout(() => {
-      formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    }, 60)
+    setIsFormModalOpen(true)
   }
 
   const handleSubmit = (e) => {
@@ -113,11 +109,13 @@ export default function CategoriesPage() {
     if (formMode === 'create') {
       createCategory(formData)
       setFormData({ name: '', description: '' })
+      setIsFormModalOpen(false)
     } else if (editingId) {
       updateCategory(editingId, formData)
       setFormMode('create')
       setEditingId(null)
       setFormData({ name: '', description: '' })
+      setIsFormModalOpen(false)
     }
   }
 
@@ -267,21 +265,34 @@ export default function CategoriesPage() {
         </div>
       </div>
 
-      {/* Add / Edit Category Form Card */}
-      <section
-        ref={formRef}
-        className="bg-white border border-[#E2E8F0] rounded-xl p-6 sm:p-7"
-      >
-        <div className="pb-5 border-b border-[#E2E8F0]">
-          <h2 className="text-[17px] font-bold text-[#0F2C3D]">
-            {formMode === 'create'
-              ? 'Tambah Kategori Baru'
-              : `Edit Kategori: ${formData.name || ''}`}
-          </h2>
-          <p className="text-[12.5px] text-[#64748B] mt-1">
-            Kategori baru akan langsung tersedia pada form pembuatan dan filter event.
-          </p>
-        </div>
+      {/* Add / Edit Category Modal */}
+      {isFormModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-[1px]"
+          role="dialog"
+          aria-modal="true"
+        >
+          <section className="bg-white border border-[#E2E8F0] rounded-xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 sm:p-7">
+            <div className="pb-5 border-b border-[#E2E8F0] flex items-start justify-between gap-4">
+              <div>
+                <h2 className="text-[17px] font-bold text-[#0F2C3D]">
+                  {formMode === 'create'
+                    ? 'Tambah Kategori Baru'
+                    : `Edit Kategori: ${formData.name || ''}`}
+                </h2>
+                <p className="text-[12.5px] text-[#64748B] mt-1">
+                  Kategori baru akan langsung tersedia pada form pembuatan dan filter event.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsFormModalOpen(false)}
+                className="p-1.5 rounded-lg text-[#64748B] hover:text-[#0F2C3D] hover:bg-[#F1F5F9] cursor-pointer"
+                aria-label="Tutup modal"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-5">
           <div>
@@ -331,6 +342,7 @@ export default function CategoriesPage() {
                 setEditingId(null)
                 setFormData({ name: '', description: '' })
                 setFormError('')
+                setIsFormModalOpen(false)
               }}
               className="px-5 py-2.5 text-[13px] font-medium text-[#0F3B52] bg-white border border-[#CBD5E1] rounded-lg hover:bg-[#F8FAFC] cursor-pointer"
             >
@@ -344,7 +356,9 @@ export default function CategoriesPage() {
             </button>
           </div>
         </form>
-      </section>
+          </section>
+        </div>
+      )}
 
       {/* Delete Confirmation Modal */}
       {deleteTarget && (
