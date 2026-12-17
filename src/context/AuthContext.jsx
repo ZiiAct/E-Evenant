@@ -17,6 +17,26 @@ async function parseJsonSafely(res) {
   }
 }
 
+async function submitAuthRequest(endpoint, payload, fallbackMessage) {
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify(payload),
+  })
+  const data = await parseJsonSafely(res)
+
+  if (!res.ok) {
+    const err = new Error(data?.error || fallbackMessage)
+    err.status = res.status
+    err.fieldErrors = data?.fieldErrors
+    err.code = data?.code
+    throw err
+  }
+
+  return data.user
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [isLoading, setIsLoading] = useState(true)
@@ -57,29 +77,27 @@ export function AuthProvider({ children }) {
   }, [fetchMe])
 
   const login = useCallback(async ({ identifier, password, rememberMe = false }) => {
-    const res = await fetch('/api/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({
-        identifier,
-        password,
-        rememberMe: Boolean(rememberMe),
-      }),
-    })
-    const data = await parseJsonSafely(res)
-
-    if (!res.ok) {
-      const err = new Error(data?.error || 'Gagal masuk. Silakan coba lagi.')
-      err.status = res.status
-      err.fieldErrors = data?.fieldErrors
-      err.code = data?.code
-      throw err
-    }
-
-    setUser(data.user)
-    return data.user
+    const loggedUser = await submitAuthRequest(
+      '/api/auth/login',
+      { identifier, password, rememberMe: Boolean(rememberMe) },
+      'Gagal masuk. Silakan coba lagi.'
+    )
+    setUser(loggedUser)
+    return loggedUser
   }, [])
+
+  const register = useCallback(
+    async ({ fullName, username, email, phoneNumber, password, confirmPassword }) => {
+      const registeredUser = await submitAuthRequest(
+        '/api/auth/register',
+        { fullName, username, email, phoneNumber, password, confirmPassword },
+        'Gagal mendaftar. Silakan coba lagi.'
+      )
+      setUser(registeredUser)
+      return registeredUser
+    },
+    []
+  )
 
   const logout = useCallback(async () => {
     try {
@@ -98,10 +116,11 @@ export function AuthProvider({ children }) {
       isLoading,
       isAuthenticated: Boolean(user),
       login,
+      register,
       logout,
       refreshAuth,
     }),
-    [user, isLoading, login, logout, refreshAuth]
+    [user, isLoading, login, register, logout, refreshAuth]
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

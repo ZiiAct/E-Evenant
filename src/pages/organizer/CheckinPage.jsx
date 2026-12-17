@@ -6,6 +6,7 @@ import {
   XCircle,
   ChevronDown,
   Printer,
+  QrCode,
 } from 'lucide-react'
 import PageHeader from '../../components/PageHeader'
 import StatusBadge from '../../components/StatusBadge'
@@ -17,7 +18,6 @@ export default function CheckinPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const {
     events,
-    users,
     registrations,
     checkins,
     scanLogs,
@@ -31,29 +31,20 @@ export default function CheckinPage() {
     paramEventId && events.some((e) => e.eventId === paramEventId)
       ? paramEventId
       : events[0]?.eventId || 'evt-01'
-  const [manualCode, setManualCode] = useState('EVN-2026-B2M4X8')
+  const [manualCode, setManualCode] = useState('')
 
-  const [validationResult, setValidationResult] = useState(() => {
-    const firstReg = registrations.find(
-      (r) => r.ticketCode === 'EVN-2026-A7K9Q2'
-    )
-    const firstUser = users.find((u) => u.userId === firstReg?.userId)
-    const firstChk = checkins.find(
-      (c) => c.registrationId === firstReg?.registrationId
-    )
-    return {
-      outcome: 'SUCCESS',
-      message: 'Silakan izinkan peserta masuk ke Main Hall',
-      ticketCode: firstReg?.ticketCode || 'EVN-2026-A7K9Q2',
-      participant: firstUser || {
-        fullName: 'Ahmad Rizky Pratama',
-        email: 'ahmad.rizky@email.com',
-      },
-      registration: firstReg || { tierBadge: 'TIER VIP' },
-      checkedAt: firstChk?.checkedInAt || '2026-03-28T08:42:00+07:00',
-      officerName: firstChk?.officerName || currentUser.fullName,
-    }
-  })
+  const [validationResult, setValidationResult] = useState(() => ({
+    outcome: 'IDLE',
+    message: 'Siap memindai atau memvalidasi kode tiket peserta.',
+    ticketCode: '-',
+    participant: {
+      fullName: 'Belum ada pemindaian',
+      email: 'Masukkan atau pindai kode tiket untuk validasi.',
+    },
+    registration: null,
+    checkedAt: null,
+    officerName: currentUser.fullName || '-',
+  }))
 
   const selectedEvent = useMemo(
     () => events.find((e) => e.eventId === selectedEventId) || events[0],
@@ -95,6 +86,12 @@ export default function CheckinPage() {
   }
 
   const bannerConfig = {
+    IDLE: {
+      container: 'bg-[#F1F5F9] text-[#475569]',
+      label: 'MENUNGGU PEMINDAIAN',
+      Icon: QrCode,
+      footerTextClass: 'text-[#64748B]',
+    },
     SUCCESS: {
       container: 'bg-[#E6F4EA] text-[#15803D]',
       label: 'CHECK-IN BERHASIL',

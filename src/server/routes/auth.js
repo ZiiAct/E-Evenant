@@ -2,8 +2,8 @@ import crypto from 'node:crypto'
 import { Router } from 'express'
 import bcrypt from 'bcryptjs'
 import pool from '../db.js'
-import { loginPayloadSchema } from '../schemas/authSchema.js'
-import { loginRateLimiter } from '../middleware/rateLimiter.js'
+import { loginPayloadSchema, registerPayloadSchema } from '../schemas/authSchema.js'
+import { loginRateLimiter, registerRateLimiter } from '../middleware/rateLimiter.js'
 import {
   SESSION_COOKIE_NAME,
   fetchUserTicketCodes,
@@ -18,6 +18,98 @@ const ONE_DAY_MS = 24 * 60 * 60 * 1000
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000
 
 const authRouter = Router()
+
+/**
+ * Create a new database session for a user and attach the session cookie.
+ */
+async function createSessionAndSetCookie(req, res, userId, rememberMe = false) {
+  const rawToken = crypto.randomBytes(32).toString('hex')
+  const tokenHash = hashSessionToken(rawToken)
+  const maxAgeMs = rememberMe ? SEVEN_DAYS_MS : ONE_DAY_MS
+  const expiresAt = new Date(Date.now() + maxAgeMs)
+  const ipAddress = (req.ip || '').slice(0, 45) || null
+  const userAgent = (req.get('user-agent') || '').slice(0, 255) || null
+
+  await pool.execute(
+    `INSERT INTO user_sessions (user_id, token_hash, ip_address, user_agent, expires_at)
+     VALUES (?, ?, ?, ?, ?)`,
+    [userId, tokenHash, ipAddress, userAgent, expiresAt]
+  )
+
+  res.cookie(SESSION_COOKIE_NAME, rawToken, getSessionCookieOptions(req, maxAgeMs))
+}
+
+authRouter.post('/register', registerRateLimiter, async (req, res) => {
+  try {
+    const parsed = registerPayloadSchema.safeParse(req.body ?? {})
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: 'Data pendaftaran tidak valid.',
+        fieldErrors: parsed.error.flatten().fieldErrors,
+      })
+    }
+
+    const { fullName, username, email, phoneNumber, password } = parsed.data
+    const normalizedPhone = phoneNumber ? phoneNumber : null
+
+    const [existing] = await pool.execute(
+      `SELECT email, username
+       FROM users
+       WHERE LOWER(email) = LOWER(?)
+          OR LOWER(username) = LOWER(?)
+       LIMIT 2`,
+      [email, username]
+    )
+
+    if (existing.length > 0) {
+      const fieldErrors = {}
+      for (const row of existing) {
+        if (row.email.toLowerCase() === email.toLowerCase()) {
+          fieldErrors.email = ['Email sudah terdaftar.']
+        }
+        if (row.username.toLowerCase() === username.toLowerCase()) {
+          fieldErrors.username = ['Username sudah digunakan.']
+        }
+      }
+      return res.status(409).json({
+        error: 'Email atau username sudah digunakan.',
+        fieldErrors,
+      })
+    }
+
+    const passwordHash = await bcrypt.hash(password, 10)
+    const [insertResult] = await pool.execute(
+      `INSERT INTO users (username, full_name, email, password_hash, role, phone_number, is_active)
+       VALUES (?, ?, ?, ?, 'participant', ?, 1)`,
+      [username, fullName, email, passwordHash, normalizedPhone]
+    )
+
+    const userRow = {
+      id: insertResult.insertId,
+      username,
+      full_name: fullName,
+      email,
+      role: 'participant',
+      job_title: null,
+      phone_number: normalizedPhone,
+      profile_picture_url: null,
+    }
+
+    await createSessionAndSetCookie(req, res, userRow.id, false)
+
+    return res.status(201).json({
+      user: formatSessionUser(userRow, []),
+    })
+  } catch (error) {
+    if (error?.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({
+        error: 'Email atau username sudah digunakan.',
+      })
+    }
+    console.error('[POST /api/auth/register] error:', error.message)
+    return res.status(500).json({ error: 'Terjadi kesalahan pada server saat proses pendaftaran.' })
+  }
+})
 
 authRouter.post('/login', loginRateLimiter, async (req, res) => {
   try {
@@ -65,21 +157,9 @@ authRouter.post('/login', loginRateLimiter, async (req, res) => {
       return res.status(403).json({ error: 'Akun Anda sedang dinonaktifkan. Hubungi penyelenggara.' })
     }
 
-    const rawToken = crypto.randomBytes(32).toString('hex')
-    const tokenHash = hashSessionToken(rawToken)
-    const maxAgeMs = rememberMe ? SEVEN_DAYS_MS : ONE_DAY_MS
-    const expiresAt = new Date(Date.now() + maxAgeMs)
-    const ipAddress = (req.ip || '').slice(0, 45) || null
-    const userAgent = (req.get('user-agent') || '').slice(0, 255) || null
-
-    await pool.execute(
-      `INSERT INTO user_sessions (user_id, token_hash, ip_address, user_agent, expires_at)
-       VALUES (?, ?, ?, ?, ?)`,
-      [userRow.id, tokenHash, ipAddress, userAgent, expiresAt]
-    )
+    await createSessionAndSetCookie(req, res, userRow.id, rememberMe)
 
     const ticketCodes = await fetchUserTicketCodes(userRow.id)
-    res.cookie(SESSION_COOKIE_NAME, rawToken, getSessionCookieOptions(req, maxAgeMs))
 
     return res.status(200).json({
       user: formatSessionUser(userRow, ticketCodes),

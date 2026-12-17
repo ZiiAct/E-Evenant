@@ -38,9 +38,8 @@ export function OrganizerProvider({ children }) {
   }, [])
 
   const currentUser = useMemo(() => {
-    const baseUser =
-      authUser?.role === 'organizer'
-        ? {
+    const baseUser = authUser
+      ? {
           userId: String(authUser.id),
           username: authUser.username,
           fullName: authUser.fullName,
@@ -49,9 +48,18 @@ export function OrganizerProvider({ children }) {
           jobTitle: authUser.jobTitle || 'Event Lead',
           profilePicture: authUser.profilePictureUrl || '',
         }
-        : users.find((u) => u.role === 'organizer') || users[0]
+      : users.find((u) => u.role === 'organizer') ||
+        users[0] || {
+          userId: '',
+          username: '',
+          fullName: '',
+          email: '',
+          role: 'participant',
+          jobTitle: '',
+          profilePicture: '',
+        }
 
-    const override = profileOverrides[baseUser.userId]
+    const override = baseUser.userId ? profileOverrides[baseUser.userId] : null
     return override ? { ...baseUser, ...override } : baseUser
   }, [authUser, users, profileOverrides])
 

@@ -12,15 +12,20 @@ import './LoginPage.css'
 function getSafeRedirectPath(userRole, fromLocation) {
   const pathname = fromLocation?.pathname
   if (userRole === 'organizer') {
-    if (pathname && (pathname.startsWith('/organizer') || pathname === '/')) {
+    if (pathname && pathname.startsWith('/organizer')) {
       return pathname
     }
     return '/organizer/dashboard'
   }
-  if (pathname && !pathname.startsWith('/organizer') && pathname !== '/login') {
+  if (
+    pathname &&
+    !pathname.startsWith('/organizer') &&
+    pathname !== '/login' &&
+    pathname !== '/register'
+  ) {
     return pathname
   }
-  return '/tiket'
+  return '/'
 }
 
 export default function LoginPage() {
@@ -49,7 +54,7 @@ export default function LoginPage() {
   if (!isLoading && user) {
     return (
       <Navigate
-        to={user.role === 'organizer' ? '/organizer/dashboard' : '/tiket'}
+        to={user.role === 'organizer' ? '/organizer/dashboard' : '/'}
         replace
       />
     )
@@ -216,13 +221,12 @@ export default function LoginPage() {
               {isSubmitting ? 'Memverifikasi...' : 'Masuk'}
             </button>
 
-            <div className="auth-divider">
-              <span>atau</span>
-            </div>
-
-            <Link to="/" className="auth-secondary-btn">
-              Kembali ke Beranda
-            </Link>
+            <p className="auth-switch-note">
+              Belum punya akun?{' '}
+              <Link to="/register" className="auth-switch-link">
+                Daftar sekarang
+              </Link>
+            </p>
           </form>
 
           <p className="auth-footer-note">

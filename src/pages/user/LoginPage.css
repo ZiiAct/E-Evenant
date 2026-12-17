@@ -429,3 +429,26 @@
     margin: 0 auto;
   }
 }
+
+.auth-label-optional {
+  font-weight: 500;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.auth-switch-note {
+  margin: 2px 0 0;
+  text-align: center;
+  font-size: 13px;
+  color: #475569;
+}
+
+.auth-switch-link {
+  color: #0f3b52;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.auth-switch-link:hover {
+  text-decoration: underline;
+}
