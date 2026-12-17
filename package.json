@@ -21,6 +21,7 @@
     "express-rate-limit": "^8.7.6",
     "lucide-react": "^1.87.0",
     "mysql2": "^3.26.1",
+    "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-hook-form": "^7.93.0",

@@ -268,7 +268,7 @@ export function OrganizerProvider({ children }) {
         setUsers((prev) => [...prev, newUser])
       }
 
-      const ticketCode = generateTicketCode()
+      const ticketCode = generateTicketCode(eventId, userId)
       const newReg = {
         registrationId: `reg-${Date.now()}`,
         eventId,

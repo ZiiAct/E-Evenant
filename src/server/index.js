@@ -6,6 +6,8 @@ import express from 'express'
 import cookieParser from 'cookie-parser'
 import pool, { checkDbConnection } from './db.js'
 import authRouter from './routes/auth.js'
+import checkinsRouter from './routes/checkins.js'
+import registrationsRouter from './routes/registrations.js'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -87,6 +89,8 @@ app.get('/api/events', async (_req, res) => {
 })
 
 app.use('/api/auth', authRouter)
+app.use('/api/checkins', checkinsRouter)
+app.use('/api/registrations', registrationsRouter)
 
 // Serve built React frontend in production / Docker container
 if (fs.existsSync(distDir)) {
