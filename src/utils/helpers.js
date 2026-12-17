@@ -81,11 +81,16 @@ export function formatNumberID(num) {
   return new Intl.NumberFormat('id-ID').format(num ?? 0)
 }
 
-export function generateTicketCode() {
+export function generateTicketCode(eventId = '', userId = '') {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
   let suffix = ''
   for (let i = 0; i < 6; i += 1) {
     suffix += chars[Math.floor(Math.random() * chars.length)]
+  }
+  const evTag = String(eventId || '').replace(/[^a-zA-Z0-9]/g, '').slice(-4)
+  const usrTag = String(userId || '').replace(/[^a-zA-Z0-9]/g, '').slice(-4)
+  if (evTag && usrTag) {
+    return `EVN-E${evTag}-U${usrTag}-${suffix}`.slice(0, 32).toUpperCase()
   }
   return `EVN-2026-${suffix}`
 }
